@@ -1,0 +1,4 @@
+name = "Foobarbaz1337"
+uuid = "bbce8b7e-0b4a-4acd-a11b-b256cdac915a"
+authors = ["Foo <foo@example.tld>", "contributors"]
+version = "10.10.4"

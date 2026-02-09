@@ -1,0 +1,50 @@
+# Minimal GitHub Actions workflow for OIDC Trusted Publishing PoC.
+#
+# Setup:
+#   1. Register a pending trusted publisher on PyPI for project "İnspect"
+#      with this repo's owner/name and workflow filename.
+#   2. Push to main — the workflow mints an OIDC token, exchanges it with
+#      PyPI, which triggers create_project("İnspect") → IntegrityError → 500.
+#
+# The pending publisher bypasses STDLIB_PROHIBITED because:
+#   Python canonicalize_name("İnspect") = "i̇nspect" ≠ "inspect"
+# But PG normalize_pep426_name("İnspect") = "inspect" (lower(İ)=i).
+
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  # Allow manual trigger for testing.
+  workflow_dispatch:
+
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write  # Required for OIDC token
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build sdist
+        run: |
+          python3 -c "
+          import io, tarfile, time, os
+          name, version = 'İnspect', '0.0.1'
+          prefix = f'{name}-{version}'
+          pkg = f'Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n'.encode()
+          buf = io.BytesIO()
+          with tarfile.open(fileobj=buf, mode='w:gz') as tar:
+              info = tarfile.TarInfo(name=f'{prefix}/PKG-INFO')
+              info.size = len(pkg)
+              info.mtime = int(time.time())
+              tar.addfile(info, io.BytesIO(pkg))
+          os.makedirs('dist', exist_ok=True)
+          with open(f'dist/{prefix}.tar.gz', 'wb') as f:
+              f.write(buf.getvalue())
+          "
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
